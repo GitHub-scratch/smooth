@@ -57,8 +57,13 @@ mode, colour picker, night light, and the icons other programs keep in the notif
 
 ![Light theme: weather, home panel and Start](docs/images/light.jpg)
 
-Colours follow the wallpaper. There is a dark and a light theme, English and Polish, keyboard control everywhere, names
+Colours follow the wallpaper. There is a dark and a light theme, English, Polish and Spanish, keyboard control everywhere, names
 and values for screen readers, and no movement when Windows is told to show no animations.
+
+**Spanish.** Choose *Español* under *Settings → General → Language*; *Automatic* follows the language of Windows. The
+translation comes built in. To change any text without building the program again, put an `es.txt` next to `smooth.exe`
+(copy `crates/core/src/es.txt`): the program reads it at start and it wins over the built-in text. Each line is
+`English text = Spanish text`; a line you leave out keeps the built-in text.
 
 | Keys | |
 |---|---|

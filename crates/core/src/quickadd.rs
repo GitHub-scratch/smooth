@@ -10,13 +10,13 @@ pub struct Entry {
 }
 
 const DAYS: [&[&str]; 7] = [
-    &["monday", "mon", "poniedziałek", "poniedzialek", "pon"],
-    &["tuesday", "tue", "wtorek", "wt"],
-    &["wednesday", "wed", "środa", "środę", "sroda", "srode", "śr"],
-    &["thursday", "thu", "czwartek", "czw"],
-    &["friday", "fri", "piątek", "piatek", "pt"],
-    &["saturday", "sat", "sobota", "sobotę", "sobote", "sob"],
-    &["sunday", "sun", "niedziela", "niedzielę", "niedziele", "nd"],
+    &["monday", "mon", "poniedziałek", "poniedzialek", "pon", "lunes", "lun"],
+    &["tuesday", "tue", "wtorek", "wt", "martes", "mar"],
+    &["wednesday", "wed", "środa", "środę", "sroda", "srode", "śr", "miércoles", "miercoles", "mié", "mie"],
+    &["thursday", "thu", "czwartek", "czw", "jueves", "jue"],
+    &["friday", "fri", "piątek", "piatek", "pt", "viernes", "vie"],
+    &["saturday", "sat", "sobota", "sobotę", "sobote", "sob", "sábado", "sabado", "sáb", "sab"],
+    &["sunday", "sun", "niedziela", "niedzielę", "niedziele", "nd", "domingo", "dom"],
 ];
 
 fn time(tok: &str) -> Option<i64> {
@@ -69,10 +69,15 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
             }
         }
         if day == today {
+            let next = toks.get(i).map(|t| t.trim_matches([',', ';']).to_lowercase());
             let hit = match low.as_str() {
-                "today" | "dzisiaj" | "dziś" | "dzis" => Some(today),
-                "tomorrow" | "jutro" => Some(today.add(1)),
+                "today" | "dzisiaj" | "dziś" | "dzis" | "hoy" => Some(today),
+                "tomorrow" | "jutro" | "mañana" | "manana" => Some(today.add(1)),
                 "pojutrze" => Some(today.add(2)),
+                "pasado" if next.as_deref().is_some_and(|n| n == "mañana" || n == "manana") => {
+                    i += 1;
+                    Some(today.add(2))
+                }
                 _ => DAYS.iter().position(|n| n.contains(&low.as_str())).map(|wd| {
                     let ahead = (wd as i64 - today.weekday() as i64).rem_euclid(7);
                     today.add(if ahead == 0 { 7 } else { ahead })
@@ -91,7 +96,7 @@ pub fn parse(text: &str, today: Date) -> Option<Entry> {
 }
 
 fn drop_joiner(words: &mut Vec<&str>) {
-    if words.last().is_some_and(|w| ["at", "on", "o", "w", "we", "na", "@"].contains(&w.to_lowercase().as_str())) {
+    while words.last().is_some_and(|w| ["at", "on", "o", "w", "we", "na", "a", "al", "el", "la", "las", "los", "de", "del", "@"].contains(&w.to_lowercase().as_str())) {
         words.pop();
     }
 }
@@ -113,9 +118,9 @@ pub fn duration(text: &str) -> Option<i64> {
             return Some(());
         }
         let k = match unit.as_str() {
-            "h" | "hr" | "hour" | "hours" | "godz" | "g" => 3600,
-            "m" | "min" | "mins" | "minutes" | "minut" => 60,
-            "s" | "sec" | "secs" | "sek" => 1,
+            "h" | "hr" | "hour" | "hours" | "godz" | "g" | "hora" | "horas" => 3600,
+            "m" | "min" | "mins" | "minutes" | "minut" | "minuto" | "minutos" => 60,
+            "s" | "sec" | "secs" | "sek" | "seg" | "segundo" | "segundos" => 1,
             _ => return None,
         };
         let secs = (num.replace(',', ".").parse::<f64>().ok()? * k as f64).round();
@@ -158,6 +163,10 @@ mod tests {
         assert_eq!(p("Call Sam on Friday"), Some(("Call Sam".into(), t.add(1), None)));
         assert_eq!(p("Obiad w czwartek 12.00"), Some(("Obiad".into(), t.add(7), Some(720))));
         assert_eq!(p("Buy 2 tickets"), Some(("Buy 2 tickets".into(), t, None)));
+        assert_eq!(p("Dentista mañana a las 15:30"), Some(("Dentista".into(), t.add(1), Some(930))));
+        assert_eq!(p("Comida el viernes 13:00"), Some(("Comida".into(), t.add(1), Some(780))));
+        assert_eq!(p("Cita pasado mañana a las 10:00"), Some(("Cita".into(), t.add(2), Some(600))));
+        assert_eq!(p("Dentista el miércoles 9:00"), Some(("Dentista".into(), t.add(6), Some(540))));
         assert_eq!(p("15:00"), None);
         assert_eq!(p("  "), None);
     }
@@ -176,6 +185,10 @@ mod tests {
             ("99999999999999999999h", 0),
             ("1.5h", 5400),
             ("2,5 min", 150),
+            ("1,5 h", 5400),
+            ("2 horas", 7200),
+            ("30 minutos", 1800),
+            ("45 segundos", 45),
             ("0.5 h 10m", 2400),
             ("1..5h", 0),
             ("1.5", 0),
