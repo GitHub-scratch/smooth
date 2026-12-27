@@ -501,5 +501,4 @@ You decide that in the settings, under Privacy = Lo decides en los ajustes, en P
 Needs “Remember what I copy”, under Privacy = Necesita “Recordar lo que copio”, en Privacidad
 Screenshots = Capturas de pantalla
 They wait in the pill for a moment, to be dragged where you need them = Esperan un momento en la píldora para arrastrarlas donde las necesites
-Show week number = Mostrar número de semana
 wk = sem.

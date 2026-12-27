@@ -145,8 +145,6 @@ pub struct General {
     pub clips_key: bool,
     pub clock: Clock,
     pub week_starts_monday: bool,
-    /// Show the ISO week number on the bar, between the battery and the day.
-    pub show_week: bool,
     pub welcomed: bool,
     /// Ask GitHub for new versions.
     pub updates: bool,
@@ -301,7 +299,6 @@ impl Default for General {
             clips_key: true,
             clock: Clock::Auto,
             week_starts_monday: true,
-            show_week: false,
             welcomed: false,
             updates: true,
         }
