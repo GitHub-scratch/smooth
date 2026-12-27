@@ -304,6 +304,12 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.sized(&format!("{}%", b.percent), "88%", 12.5, 400, c.dim);
                 }
             });
+            if st.cfg.general.show_week {
+                let week = format!("{} {}", tr("wk"), day.iso_week());
+                chunk(f, tr("Week"), week.clone(), Act::Toggle(What::Home), &mut |f| {
+                    f.sized(&week, "sem. 52", 12.5, 400, c.dim);
+                });
+            }
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
             chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
                 f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
