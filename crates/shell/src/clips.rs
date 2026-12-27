@@ -3,7 +3,7 @@
 use crate::app::{file, App, Tick};
 use crate::icons::BIG;
 use crate::jobs::Copied;
-use crate::overlay::Slot;
+use crate::overlay::{Side, Slot};
 use crate::state::*;
 use crate::surface::Place;
 use crate::take::{self, Load};
@@ -43,6 +43,8 @@ pub struct Taking {
     /// How fast it goes to the right, in pixels a second, and how far it leans for that.
     speed: f32,
     lean: f32,
+    /// The app whose button on the bar is under the pointer, and its screen.
+    over: Option<(String, isize)>,
 }
 /// A picture that is about to fly into the pill, and from where.
 pub struct Flight {
@@ -54,6 +56,8 @@ pub struct Flight {
 }
 /// How long a screenshot stays after somebody looked at it, and after a drag that came to nothing.
 const LINGER: Duration = Duration::from_millis(2500);
+/// How long the pointer rests on an app on the bar with something to drop before the app comes forward.
+const DRAG_HOVER: u64 = 600;
 const AGAIN: Duration = Duration::from_secs(5);
 /// The Snipping Tool tells about its screenshot too.
 const SNIPPING: &str = "Microsoft.ScreenSketch_";
@@ -430,7 +434,7 @@ impl App {
             self.stop_flight();
             self.dirty |= topic::PILL;
         }
-        self.taking = Some(Taking { id, look: Bitmap::new(pw, ph, bgra), size: (w, h), face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0 });
+        self.taking = Some(Taking { id, look: Bitmap::new(pw, ph, bgra), size: (w, h), face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0, over: None });
         self.aside();
         self.hang();
         if self.run.hands_off || !take::start(&self.link, load) {
@@ -456,6 +460,44 @@ impl App {
             self.aside();
         }
         self.hang();
+        let over = self.app_under(at);
+        if self.taking.as_ref().is_some_and(|t| t.over != over) {
+            if let Some(t) = self.taking.as_mut() {
+                t.over = over.clone();
+            }
+            if over.is_some() {
+                self.later(Tick::DragHover, DRAG_HOVER);
+            } else {
+                self.cancel(Tick::DragHover);
+            }
+        }
+    }
+    /// The app whose button on the bar is under the pointer, and the screen it is on.
+    fn app_under(&self, at: (i32, i32)) -> Option<(String, isize)> {
+        let id = util::monitor_at(at.0, at.1);
+        let s = self.screens.iter().find(|s| s.m.id == id && s.side == Side::Here)?;
+        let (x, y) = s.point(at.0 - s.m.x, at.1 - s.m.y);
+        let (slot, place) = s.hit(&self.st, x, y)?;
+        if slot != Slot::Bar(Island::Apps) {
+            return None;
+        }
+        let (spot, _) = s.spot(slot, place?)?;
+        match &spot.act {
+            Act::App(app) => Some((app.clone(), id)),
+            _ => None,
+        }
+    }
+    /// Something is being dragged and the pointer has rested on an app on the bar: bring that app forward,
+    /// so that it can be dropped into. It comes back if it was minimized.
+    pub fn drag_hover(&mut self) {
+        let Some((id, monitor)) = self.taking.as_ref().and_then(|t| t.over.clone()) else { return };
+        if self.app_under(self.pointer()) != Some((id.clone(), monitor)) {
+            return;
+        }
+        let windows: Vec<isize> = self.st.windows_on(&id, monitor).iter().map(|w| w.hwnd).collect();
+        if let Some(h) = smooth_core::tasks::to_show(&windows, self.st.active) {
+            wins::activate(h);
+        }
     }
     /// The pointer has stopped.
     pub fn level(&mut self) {
@@ -474,6 +516,7 @@ impl App {
     pub fn taken(&mut self, yes: bool) {
         let Some(t) = self.taking.take() else { return };
         self.cancel(Tick::Level);
+        self.cancel(Tick::DragHover);
         let shot = self.st.shot.filter(|s| s.id == t.id);
         // A screenshot nobody wanted returns to the pill.
         let back = t.face.filter(|_| shot.is_some() && !yes && !self.motion.flight().is_zero());

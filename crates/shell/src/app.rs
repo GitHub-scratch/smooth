@@ -56,6 +56,8 @@ pub enum Tick {
     Land,
     /// What is being dragged hangs straight again.
     Level,
+    /// The pointer rests on an app on the bar with something to drop.
+    DragHover,
     Reveal,
     /// Is the window on the pointer still wanted there?
     Haul,
@@ -549,6 +551,7 @@ impl App {
             Tick::Paste => self.go_on_pasting(),
             Tick::Land => self.land(),
             Tick::Level => self.level(),
+            Tick::DragHover => self.drag_hover(),
             Tick::Windows => {
                 self.windows();
                 self.look_around();
