@@ -1243,13 +1243,19 @@ impl App {
                         self.open_soft(What::Home, m, r);
                     }
                 }
+                let over = self.app_at(n, x, y);
+                self.hover_app(over);
                 self.cancel(Tick::Unhover);
             }
-            None => self.after(Tick::Unhover, 350),
+            None => {
+                self.hover_app(None);
+                self.after(Tick::Unhover, 350);
+            }
         }
     }
     pub fn dropped(&mut self, _h: isize, files: Vec<String>, text: Option<String>) {
         use smooth_core::stash::StashKind;
+        self.hover_app(None);
         if !files.is_empty() {
             self.keep(StashKind::Files(files));
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {

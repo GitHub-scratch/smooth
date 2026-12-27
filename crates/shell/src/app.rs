@@ -56,6 +56,8 @@ pub enum Tick {
     Land,
     /// What is being dragged hangs straight again.
     Level,
+    /// Bring forward the app under what is dragged, if it rests there.
+    DragHover,
     Reveal,
     /// Is the window on the pointer still wanted there?
     Haul,
@@ -224,6 +226,8 @@ pub struct App {
     pub sketch: Option<u64>,
     /// What is being dragged into another program.
     pub taking: Option<crate::clips::Taking>,
+    /// The app whose button on the bar is under the pointer while something is dragged, and its screen.
+    pub dragged_over: Option<(String, isize)>,
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
@@ -325,6 +329,7 @@ impl App {
             bubble: Default::default(),
             sketch: None,
             taking: None,
+            dragged_over: None,
             reveal: false,
             apps_at: None,
             apps_again: vec![],
@@ -593,6 +598,7 @@ impl App {
             Tick::Paste => self.go_on_pasting(),
             Tick::Land => self.land(),
             Tick::Level => self.level(),
+            Tick::DragHover => self.drag_hover(),
             Tick::Windows => {
                 self.windows();
                 self.look_around();

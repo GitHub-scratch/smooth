@@ -41,6 +41,11 @@ impl Date {
     pub fn weekday(&self) -> usize {
         (self.days() + 3).rem_euclid(7) as usize
     }
+    /// ISO 8601 week number: week 1 is the week with the first Thursday of the year.
+    pub fn iso_week(&self) -> u32 {
+        let thursday = self.add(3 - self.weekday() as i64);
+        ((thursday.days() - Date::new(thursday.y, 1, 1).days()) / 7 + 1) as u32
+    }
     pub fn month_len(&self) -> u8 {
         match self.m {
             2 => 28 + ((self.y % 4 == 0 && self.y % 100 != 0) || self.y % 400 == 0) as u8,
@@ -137,6 +142,8 @@ mod tests {
         assert_eq!(Date::new(2026, 12, 24).weekday(), 3); // Thursday
         assert_eq!(Date::new(2026, 12, 24).week_start(true), Date::new(2026, 12, 21));
         assert_eq!(Date::new(2026, 12, 24).week_start(false), Date::new(2026, 12, 20));
+        assert_eq!((Date::new(2026, 1, 1).iso_week(), Date::new(2026, 12, 27).iso_week(), Date::new(2027, 1, 1).iso_week()), (1, 52, 53));
+        assert_eq!(Date::new(2025, 12, 29).iso_week(), 1);
         assert_eq!(Date::new(2026, 1, 31).add_months(1), Date::new(2026, 2, 28));
         assert_eq!(Date::new(2026, 1, 15).add_months(-1), Date::new(2025, 12, 15));
     }
