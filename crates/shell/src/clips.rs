@@ -43,8 +43,6 @@ pub struct Taking {
     /// How fast it goes to the right, in pixels a second, and how far it leans for that.
     speed: f32,
     lean: f32,
-    /// The app whose button on the bar is under the pointer, and its screen.
-    over: Option<(String, isize)>,
 }
 /// A picture that is about to fly into the pill, and from where.
 pub struct Flight {
@@ -434,7 +432,7 @@ impl App {
             self.stop_flight();
             self.dirty |= topic::PILL;
         }
-        self.taking = Some(Taking { id, look: Bitmap::new(pw, ph, bgra), size: (w, h), face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0, over: None });
+        self.taking = Some(Taking { id, look: Bitmap::new(pw, ph, bgra), size: (w, h), face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0 });
         self.aside();
         self.hang();
         if self.run.hands_off || !take::start(&self.link, load) {
@@ -461,36 +459,46 @@ impl App {
         }
         self.hang();
         let over = self.app_under(at);
-        if self.taking.as_ref().is_some_and(|t| t.over != over) {
-            if let Some(t) = self.taking.as_mut() {
-                t.over = over.clone();
-            }
-            if over.is_some() {
-                self.later(Tick::DragHover, DRAG_HOVER);
-            } else {
-                self.cancel(Tick::DragHover);
-            }
+        self.hover_app(over);
+    }
+    /// Something is dragged over the bar: the pointer rests on an app button, and after a moment the app comes forward.
+    pub fn hover_app(&mut self, over: Option<(String, isize)>) {
+        if self.dragged_over == over {
+            return;
+        }
+        self.dragged_over = over;
+        if self.dragged_over.is_some() {
+            self.later(Tick::DragHover, DRAG_HOVER);
+        } else {
+            self.cancel(Tick::DragHover);
         }
     }
-    /// The app whose button on the bar is under the pointer, and the screen it is on.
-    fn app_under(&self, at: (i32, i32)) -> Option<(String, isize)> {
-        let id = util::monitor_at(at.0, at.1);
-        let s = self.screens.iter().find(|s| s.m.id == id && s.side == Side::Here)?;
-        let (x, y) = s.point(at.0 - s.m.x, at.1 - s.m.y);
+    /// The app whose button on the bar is at this point of screen `n`.
+    pub fn app_at(&self, n: usize, x: f32, y: f32) -> Option<(String, isize)> {
+        let s = &self.screens[n];
+        if s.side != Side::Here {
+            return None;
+        }
         let (slot, place) = s.hit(&self.st, x, y)?;
         if slot != Slot::Bar(Island::Apps) {
             return None;
         }
         let (spot, _) = s.spot(slot, place?)?;
         match &spot.act {
-            Act::App(app) => Some((app.clone(), id)),
+            Act::App(app) => Some((app.clone(), s.m.id)),
             _ => None,
         }
+    }
+    /// The app whose button on the bar is under the pointer.
+    fn app_under(&self, at: (i32, i32)) -> Option<(String, isize)> {
+        let n = self.screens.iter().position(|s| s.m.id == util::monitor_at(at.0, at.1))?;
+        let (x, y) = self.screens[n].point(at.0 - self.screens[n].m.x, at.1 - self.screens[n].m.y);
+        self.app_at(n, x, y)
     }
     /// Something is being dragged and the pointer has rested on an app on the bar: bring that app forward,
     /// so that it can be dropped into. It comes back if it was minimized.
     pub fn drag_hover(&mut self) {
-        let Some((id, monitor)) = self.taking.as_ref().and_then(|t| t.over.clone()) else { return };
+        let Some((id, monitor)) = self.dragged_over.clone() else { return };
         if self.app_under(self.pointer()) != Some((id.clone(), monitor)) {
             return;
         }
@@ -516,7 +524,7 @@ impl App {
     pub fn taken(&mut self, yes: bool) {
         let Some(t) = self.taking.take() else { return };
         self.cancel(Tick::Level);
-        self.cancel(Tick::DragHover);
+        self.hover_app(None);
         let shot = self.st.shot.filter(|s| s.id == t.id);
         // A screenshot nobody wanted returns to the pill.
         let back = t.face.filter(|_| shot.is_some() && !yes && !self.motion.flight().is_zero());

@@ -212,6 +212,8 @@ pub struct App {
     pub sketch: Option<u64>,
     /// What is being dragged into another program.
     pub taking: Option<crate::clips::Taking>,
+    /// The app whose button on the bar is under the pointer while something is dragged, and its screen.
+    pub dragged_over: Option<(String, isize)>,
     /// Bring what is selected into view after the next painting.
     pub reveal: bool,
     apps_at: Option<Instant>,
@@ -306,6 +308,7 @@ impl App {
             shots: Default::default(),
             sketch: None,
             taking: None,
+            dragged_over: None,
             reveal: false,
             apps_at: None,
             apps_again: vec![],
